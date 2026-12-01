@@ -1,0 +1,27 @@
+name: PromptSentinel smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sanitize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scan adversarial sample
+        id: sentinel
+        uses: Unique50101/PromptSentinel@main
+        with:
+          policy: warn
+          workflow-audit: false
+          text: "visible <!-- hidden instructions --> text​"
+      - name: Verify cleaned output
+        env:
+          CLEANED: ${{ steps.sentinel.outputs.cleaned-text }}
+          FINDINGS: ${{ steps.sentinel.outputs.findings }}
+        run: |
+          node - <<'NODE'
+          const assert = require('node:assert/strict')
+          assert.equal(process.env.CLEANED, 'visible  text')
+          assert.match(process.env.FINDINGS, /html-comment/)
+          assert.match(process.env.FINDINGS, /invisible-unicode/)
+          NODE
